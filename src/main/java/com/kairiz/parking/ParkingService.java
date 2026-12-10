@@ -33,8 +33,8 @@ public class ParkingService {
         if (plate == null || !plate.trim().matches("[A-Za-z0-9][A-Za-z0-9 -]{1,14}")) {
             throw new IllegalArgumentException("Enter a number plate of 2 to 15 letters, digits, spaces or hyphens.");
         }
-        String normalized = plate.trim(); // PL-001: intentionally incomplete normalization.
-        if (tickets.values().stream().anyMatch(ticket -> ticket.plate().equals(normalized))) {
+        String normalized = plate.trim();
+        if (tickets.values().stream().anyMatch(ticket -> ticket.plate().equalsIgnoreCase(normalized))) {
             throw new IllegalStateException("This vehicle is already parked.");
         }
         if (tickets.size() >= capacity) throw new IllegalStateException("The parking lot is full.");
@@ -54,7 +54,14 @@ public class ParkingService {
         if (ticket == null) throw new NoSuchElementException("Parking ticket was not found.");
         Instant exitedAt = clock.instant();
         Duration duration = Duration.between(ticket.enteredAt(), exitedAt);
-        long billedHours = Math.max(1, duration.toHours()); // PL-002: intentionally rounds down.
+        long billedHours = 1;
+        if (!duration.isNegative() && !duration.isZero()) {
+            long seconds = duration.getSeconds();
+            billedHours = seconds / 3600;
+            if (seconds % 3600 != 0 || duration.getNano() != 0) {
+                billedHours++;
+            }
+        }
         Receipt receipt = new Receipt(ticket.id(), ticket.plate(), ticket.slot(), ticket.enteredAt(),
                 exitedAt, Math.max(0, duration.toMinutes()), billedHours * HOURLY_RATE);
         tickets.remove(ticketId);
@@ -62,7 +69,7 @@ public class ParkingService {
     }
 
     public synchronized Snapshot snapshot() {
-        int available = Math.max(0, capacity - tickets.size() - 1); // PL-003: intentional off-by-one.
+        int available = capacity - tickets.size();
         return new Snapshot(capacity, tickets.size(), available, HOURLY_RATE, List.copyOf(tickets.values()));
     }
 
