@@ -54,6 +54,42 @@ class ParkingServiceTest {
         assertEquals(3, service.snapshot().available());
     }
 
+    @Test void occupancyPercentageReportsThreeOfEightSlots() {
+        var eightSlotService = new ParkingService(8, clock);
+        eightSlotService.park("CAR1");
+        eightSlotService.park("CAR2");
+        eightSlotService.park("CAR3");
+        var snapshot = eightSlotService.snapshot();
+        assertEquals(8, snapshot.capacity());
+        assertEquals(3, snapshot.occupied());
+        assertEquals(5, snapshot.available());
+        assertEquals(37.5, snapshot.occupancyPercentage());
+    }
+
+    @Test void occupancyPercentageRoundsAndTracksCheckoutAndRefill() {
+        assertEquals(0.0, service.snapshot().occupancyPercentage());
+        service.park("CAR1");
+        var retained = service.snapshot();
+        assertEquals(33.3, retained.occupancyPercentage());
+        var middle = service.park("CAR2");
+        assertEquals(66.7, service.snapshot().occupancyPercentage());
+        assertEquals(33.3, retained.occupancyPercentage());
+        assertEquals(1, retained.occupied());
+        assertEquals(2, retained.available());
+        service.park("CAR3");
+        assertEquals(100.0, service.snapshot().occupancyPercentage());
+        service.exit(middle.id());
+        var afterCheckout = service.snapshot();
+        assertEquals(2, afterCheckout.occupied());
+        assertEquals(1, afterCheckout.available());
+        assertEquals(66.7, afterCheckout.occupancyPercentage());
+        assertEquals(2, service.park("CAR4").slot());
+        var afterRefill = service.snapshot();
+        assertEquals(3, afterRefill.occupied());
+        assertEquals(0, afterRefill.available());
+        assertEquals(100.0, afterRefill.occupancyPercentage());
+    }
+
     static final class MutableClock extends Clock {
         private Instant now = Instant.parse("2026-12-08T08:00:00Z");
         void advance(Duration duration) { now = now.plus(duration); }

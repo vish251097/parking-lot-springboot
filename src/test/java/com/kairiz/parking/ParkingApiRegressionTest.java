@@ -113,6 +113,25 @@ class ParkingApiRegressionTest {
         assertEquals(before, service.snapshot());
     }
 
+    @Test void snapshotExposesNumericOccupancyPercentageForThreeOfEightSlots() throws Exception {
+        var eightSlotService = new ParkingService(8, clock);
+        eightSlotService.park("CAR1");
+        eightSlotService.park("CAR2");
+        eightSlotService.park("CAR3");
+        var eightSlotMvc = MockMvcBuilders.standaloneSetup(new ParkingController(eightSlotService))
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(json))
+                .setControllerAdvice(new ApiExceptionHandler()).build();
+        eightSlotMvc.perform(get("/api/parking"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.capacity").value(8))
+                .andExpect(jsonPath("$.occupied").value(3))
+                .andExpect(jsonPath("$.available").value(5))
+                .andExpect(jsonPath("$.hourlyRate").value(40))
+                .andExpect(jsonPath("$.tickets.length()").value(3))
+                .andExpect(jsonPath("$.occupancyPercentage").isNumber())
+                .andExpect(jsonPath("$.occupancyPercentage").value(37.5));
+    }
+
     private String enter(String plate) throws Exception {
         var result = mvc.perform(post("/api/parking/entries").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(java.util.Map.of("plate", plate))))
@@ -127,6 +146,14 @@ class ParkingApiRegressionTest {
                 .andExpect(jsonPath("$.capacity").value(3))
                 .andExpect(jsonPath("$.occupied").value(occupied))
                 .andExpect(jsonPath("$.available").value(3 - occupied))
+                .andExpect(jsonPath("$.occupancyPercentage").isNumber())
+                .andExpect(jsonPath("$.occupancyPercentage").value(switch (occupied) {
+                    case 0 -> 0.0;
+                    case 1 -> 33.3;
+                    case 2 -> 66.7;
+                    case 3 -> 100.0;
+                    default -> throw new IllegalArgumentException("Unexpected occupied count: " + occupied);
+                }))
                 .andExpect(jsonPath("$.hourlyRate").value(40))
                 .andExpect(jsonPath("$.tickets.length()").value(occupied));
     }
