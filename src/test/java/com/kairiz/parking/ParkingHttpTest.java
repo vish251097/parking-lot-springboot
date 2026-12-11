@@ -13,8 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ParkingHttpTest {
     @Autowired private MockMvc mvc;
 
-    @Test void servesBrowserPage() throws Exception {
-        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(forwardedUrl("index.html"));
+    @Test void backendDoesNotServeFrontendAssets() throws Exception {
+        for (String path : new String[]{"/", "/index.html", "/app.js", "/styles.css", "/defects.html"}) {
+            mvc.perform(get(path)).andExpect(status().isNotFound());
+        }
     }
 
     @Test void rejectsInvalidEntryAndReturnsReadableError() throws Exception {

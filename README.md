@@ -1,59 +1,67 @@
-# Parking Lot Spring Boot · Defect Lab
+# Parking Lot Spring Boot Backend
 
-A runnable Spring Boot application with a Microsoft Edge compatible parking dashboard, a REST API, and **three intentional business-logic defects** for testing the SDLC "Fix a defect" workflow. No external database, paid API, or Git token is needed to run it.
+Spring Boot REST API for the parking defect lab. This remains the existing [parking-lot-springboot](https://github.com/vish251097/parking-lot-springboot) repository with its original history and root Maven project. The dashboard lives in the separate [parking-lot-frontend](https://github.com/vish251097/parking-lot-frontend) repository.
 
 ## Run on Windows
 
 Requires Java 21 and Maven 3.6.3 or later. From this repository:
 
 ```powershell
-mvn clean package -DskipTests
+mvn clean package
 java -jar .\target\parking-lot-1.0.0-SNAPSHOT.jar
 ```
 
-Open **http://localhost:8085/** in Microsoft Edge. The application listens on loopback only. Alternatively, run `mvn spring-boot:run`. To change the port:
+Alternatively run `mvn spring-boot:run`. The API listens on **http://127.0.0.1:8085**. To use a different port:
 
 ```powershell
 java -jar .\target\parking-lot-1.0.0-SNAPSHOT.jar --server.port=8086
 ```
 
-The default lot has 8 bays and a ₹40 rate per started hour, minimum one hour. Park vehicles and check them out from the active-ticket list. Data is in memory and resets whenever the application restarts. Multiple tabs share the same running lot. This is a local training fixture, with no authentication or payment handling.
+Run `npm start` from the separate frontend checkout and open **http://127.0.0.1:3000/**. The frontend proxies API calls here. If the backend port changes, set the frontend's `BACKEND_URL` accordingly. This backend no longer serves `/`, `index.html`, JavaScript, CSS, or the defect guide.
 
-## Intentional failures
+The default lot has 8 bays and a rate of INR 40 per started hour, minimum one hour. Data is in memory and resets on restart. This is a local training fixture with no authentication or payment handling.
 
-Run `mvn test`. The expected initial baseline is **11 tests, 3 assertion failures, 0 errors**. Those three failures are deliberate; the application still compiles and runs. Use `-DskipTests` only to package this intentionally defective baseline. Once fixed, all 11 tests should pass without skipping tests.
+## Tests and original defect baseline
 
-| Defect | Expected behavior | Current behavior | Regression test |
-| --- | --- | --- | --- |
-| PL-001 | Number plates are case insensitive; a duplicate is rejected | Differently cased duplicates are accepted | `PL001_rejectsDuplicateIgnoringLetterCase` |
-| PL-002 | 61 minutes costs ₹80 | It costs ₹40 | `PL002_billsEveryStartedHour` |
-| PL-003 | Available = capacity − occupied | Available is one too low | `PL003_reportsAllFreeSlots` |
+```powershell
+mvn test
+```
 
-All three defects are in `src/main/java/com/kairiz/parking/ParkingService.java`. The application also provides a browser-readable guide at `/defects.html`.
+The suite contains **87 tests**. All should pass on the current backend, which retains the PL-001 to PL-003 fixes already merged through SDLC in `98fb938`. The original unfixed lab baseline had 56 passing and 31 failing tests, with no errors or skipped tests. The repository split adds no business fixes.
 
-## Example SDLC defect request
+| Defect | Expected behavior | Original defective behavior |
+| --- | --- | --- |
+| PL-001 | Number plates are case insensitive; duplicates are rejected | Differently cased duplicates are accepted |
+| PL-002 | Every started hour is charged; 61 minutes costs INR 80 | Partial hours are rounded down |
+| PL-003 | Available = capacity minus occupied | Availability is one too low |
 
-> Fix PL-001 in `src/main/java/com/kairiz/parking/ParkingService.java`. Number plates must be matched without regard to letter case so that `TN01AB1234` followed by `tn01ab1234` rejects the second entry. Preserve the existing capacity, slot allocation, and checkout behavior. Do not change the POM or the existing tests. Validate with `mvn "-Dtest=ParkingServiceTest#PL001_rejectsDuplicateIgnoringLetterCase" test`. The other two intentional defect tests should remain failing until addressed in separate requests.
+The business implementation remains in `src/main/java/com/kairiz/parking/ParkingService.java`. Regression tests cover exact hours, nanosecond boundaries, backward clocks, receipts, duplicate rejection, availability transitions, slot reuse, invalid input, and API responses. The HTTP suite also checks that frontend assets are absent from the backend.
 
-For all three fixes, request PL-001, PL-002 and PL-003 together and validate with `mvn test`.
+Frontend server tests run separately with `npm test` in the frontend repository. No business fixes are included in this repository split.
 
-### Repository setup in Atlas
+## Historical SDLC defect exercise
+
+> Fix PL-001 in `src/main/java/com/kairiz/parking/ParkingService.java`. Number plates must be matched without regard to letter case so that `TN01AB1234` followed by `tn01ab1234` rejects the second entry. Preserve capacity, slot allocation, and checkout behavior. Do not change the POM or existing tests. Validate with `mvn "-Dtest=ParkingServiceTest#PL001_rejectsDuplicateIgnoringLetterCase" test`. Other PL-001 cases cover this behavior too; PL-002 and PL-003 tests should remain failing until those defects are addressed.
+
+This request applies to the original unfixed baseline. PL-001 to PL-003 are already fixed on current `main`. Validate all current behavior with `mvn test`.
+
+## Repository setup in Atlas
 
 - Provider host: `api.github.com`
-- Repository: `vadivel-azhagan_kairiz/parking-lot-springboot`
+- Backend repository: `vish251097/parking-lot-springboot`
 - Approved branch: `main`
 - Read paths, one per line: `README.md`, `pom.xml`, `src/main/`, `src/test/`
 - Initial read operations: `RESOLVE_COMMIT`, `READ_FILE`
-- Keep `pom.xml` and `src/test/` protected against changes for defect-fixing exercises.
+- Keep `pom.xml` and `src/test/` protected for defect-fixing exercises.
 
-Enter the private repository's credential only in Atlas's secure repository-setup form. Repository configuration requests are submitted by the operator; an organization administrator verifies and saves the approved setup. Draft PR delivery needs its separate permissions and paired Git operations.
+Backend source paths and Maven commands stay unchanged. Configure frontend work against its separate repository. Enter repository credentials only in Atlas's secure repository-setup form.
 
 ## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/parking` | Capacity, occupancy, available count, rate, active tickets |
+| GET | `/api/parking` | Capacity, occupancy, availability, rate and active tickets |
 | POST | `/api/parking/entries` | Check in using JSON `{"plate":"TN01AB1234"}` |
 | DELETE | `/api/parking/entries/{ticketId}` | Check out and return a receipt |
 
-Invalid number plates return HTTP 400, duplicate/full-lot requests return 409, and unknown tickets return 404. Fees are whole Indian rupees. Source changes are an exercise; the app contains no deployment automation.
+Invalid plates return HTTP 400, duplicate/full-lot requests return 409, and unknown tickets return 404. Fees are whole Indian rupees. The frontend's `/defects.html` documents the original lab defects.
