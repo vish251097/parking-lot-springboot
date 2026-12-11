@@ -1,5 +1,6 @@
 package com.kairiz.parking;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -76,5 +77,10 @@ public class ParkingService {
     public record Ticket(String id, String plate, int slot, Instant enteredAt) {}
     public record Receipt(String ticketId, String plate, int slot, Instant enteredAt,
                           Instant exitedAt, long parkedMinutes, long fee) {}
-    public record Snapshot(int capacity, int occupied, int available, long hourlyRate, List<Ticket> tickets) {}
+    public record Snapshot(int capacity, int occupied, int available, long hourlyRate, List<Ticket> tickets) {
+        @JsonProperty("occupancyPercentage")
+        public double occupancyPercentage() {
+            return Math.round(occupied * 1000.0 / capacity) / 10.0;
+        }
+    }
 }
