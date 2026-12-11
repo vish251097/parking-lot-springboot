@@ -90,6 +90,48 @@ class ParkingServiceTest {
         assertEquals(100.0, afterRefill.occupancyPercentage());
     }
 
+    @Test void fullnessTracksEmptyPartialFullCheckoutAndRefillSnapshots() {
+        var empty = service.snapshot();
+        assertFalse(empty.isFull());
+        assertEquals(0, empty.occupied());
+        assertEquals(3, empty.available());
+        service.park("CAR1");
+        var partial = service.snapshot();
+        assertFalse(partial.isFull());
+        assertEquals(1, partial.occupied());
+        assertEquals(2, partial.available());
+        var middle = service.park("CAR2");
+        assertFalse(service.snapshot().isFull());
+        service.park("CAR3");
+        var full = service.snapshot();
+        assertTrue(full.isFull());
+        assertEquals(3, full.occupied());
+        assertEquals(0, full.available());
+        assertThrows(IllegalStateException.class, () -> service.park("CAR4"));
+        assertEquals(full, service.snapshot());
+        assertTrue(service.snapshot().isFull());
+        service.exit(middle.id());
+        var afterCheckout = service.snapshot();
+        assertFalse(afterCheckout.isFull());
+        assertEquals(2, afterCheckout.occupied());
+        assertEquals(1, afterCheckout.available());
+        assertTrue(full.isFull());
+        assertEquals(3, full.occupied());
+        assertEquals(0, full.available());
+        assertEquals(2, service.park("CAR4").slot());
+        var afterRefill = service.snapshot();
+        assertTrue(afterRefill.isFull());
+        assertEquals(3, afterRefill.occupied());
+        assertEquals(0, afterRefill.available());
+        assertFalse(afterCheckout.isFull());
+        assertEquals(2, afterCheckout.occupied());
+        assertEquals(1, afterCheckout.available());
+        assertFalse(partial.isFull());
+        assertEquals(1, partial.occupied());
+        assertEquals(2, partial.available());
+        assertFalse(empty.isFull());
+    }
+
     static final class MutableClock extends Clock {
         private Instant now = Instant.parse("2026-12-08T08:00:00Z");
         void advance(Duration duration) { now = now.plus(duration); }

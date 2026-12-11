@@ -78,6 +78,11 @@ public class ParkingService {
     public record Receipt(String ticketId, String plate, int slot, Instant enteredAt,
                           Instant exitedAt, long parkedMinutes, long fee) {}
     public record Snapshot(int capacity, int occupied, int available, long hourlyRate, List<Ticket> tickets) {
+        @JsonProperty("isFull")
+        public boolean isFull() {
+            return occupied == capacity;
+        }
+
         @JsonProperty("occupancyPercentage")
         public double occupancyPercentage() {
             return Math.round(occupied * 1000.0 / capacity) / 10.0;
