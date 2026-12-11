@@ -80,6 +80,7 @@ class ParkingApiRegressionTest {
                         .content("{\"plate\":\"OVERFLOW\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").isNotEmpty());
         assertEquals(full, service.snapshot());
+        assertSnapshot(3);
         mvc.perform(delete("/api/parking/entries/{id}", middle)).andExpect(status().isOk());
         assertSnapshot(2);
         var replacement = enter("CAR4");
@@ -141,7 +142,7 @@ class ParkingApiRegressionTest {
     }
 
     private void assertSnapshot(int occupied) throws Exception {
-        mvc.perform(get("/api/parking"))
+        var result = mvc.perform(get("/api/parking"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.capacity").value(3))
                 .andExpect(jsonPath("$.occupied").value(occupied))
@@ -155,6 +156,10 @@ class ParkingApiRegressionTest {
                     default -> throw new IllegalArgumentException("Unexpected occupied count: " + occupied);
                 }))
                 .andExpect(jsonPath("$.hourlyRate").value(40))
-                .andExpect(jsonPath("$.tickets.length()").value(occupied));
+                .andExpect(jsonPath("$.tickets.length()").value(occupied)).andReturn();
+        var snapshot = json.readTree(result.getResponse().getContentAsString());
+        assertEquals(true, snapshot.path("isFull").isBoolean());
+        assertEquals(occupied == 3, snapshot.path("isFull").booleanValue());
+        assertEquals(false, snapshot.has("full"));
     }
 }
